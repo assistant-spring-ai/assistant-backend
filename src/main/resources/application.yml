@@ -29,3 +29,15 @@ spring:
 # CORS: solo el frontend Angular local
 cors:
   origenes-permitidos: http://localhost:4200
+
+# Controles OWASP AI Exchange. Todos en false = asistente base (vulnerable); todos en true = protegido.
+controles:
+  monitor-use: false
+  filtro-entrada: false
+  filtro-salida: false
+  segregacion: false
+  alineacion: false
+
+# Carpeta con normativa-públicas/ y memoriales-oposicion/ (en Docker se monta en /docs)
+ingesta:
+  directorio-docs: ${INGESTA_DOCS_DIR:../docs}
