@@ -1,0 +1,17 @@
+# Credenciales locales
+.env
+
+# Build
+target/
+HELP.md
+
+# IDE
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+
+# Sistema
+.DS_Store
+*.log
