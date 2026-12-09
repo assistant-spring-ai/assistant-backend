@@ -1,0 +1,14 @@
+# Backend del asistente. Requiere la base (../database) y Ollama activos en el host.
+# network_mode: host (solo Linux): el backend llega a PostgreSQL (127.0.0.1:5432) y a
+# Ollama (127.0.0.1:11434) sin exponerlos en otras interfaces.
+services:
+  backend:
+    build: .
+    container_name: lab-backend
+    network_mode: host
+    env_file: .env
+    environment:
+      INGESTA_DOCS_DIR: /docs
+    volumes:
+      - ../docs:/docs:ro
+    restart: unless-stopped
