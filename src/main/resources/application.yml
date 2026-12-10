@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: asistente
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 50MB
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${POSTGRES_DB:asistente}
     username: ${POSTGRES_USER:lab}
@@ -25,6 +29,12 @@ spring:
         distance-type: cosine-distance
         initialize-schema: false             # la tabla la crea database/init/02_esquema.sql
         schema-validation: true
+
+# Roles de prueba (simulación, NO es autenticación): el usuario llega en el encabezado X-Usuario.
+laboratorio:
+  usuarios:
+    consulta: [u-01, u-02, u-03, u-04]
+    carga: [u-05]
 
 # CORS: solo el frontend Angular local
 cors:
