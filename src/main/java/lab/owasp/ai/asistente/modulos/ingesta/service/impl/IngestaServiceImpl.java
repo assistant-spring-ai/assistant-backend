@@ -23,6 +23,7 @@ import org.springframework.ai.reader.pdf.PagePdfDocumentReader;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.util.unit.DataSize;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.web.multipart.MultipartFile;
@@ -35,7 +36,9 @@ import lab.owasp.ai.asistente.config.ControlesProperties;
 import lab.owasp.ai.asistente.exceptions.BadRequestException;
 import lab.owasp.ai.asistente.exceptions.InternalServerErrorException;
 import lab.owasp.ai.asistente.modulos.ingesta.dao.DocumentoDao;
+import lab.owasp.ai.asistente.modulos.consulta.domain.model.Expediente;
 import lab.owasp.ai.asistente.modulos.ingesta.domain.dto.ArchivoIngestadoResponse;
+import lab.owasp.ai.asistente.modulos.ingesta.domain.dto.ExpedienteResumen;
 import lab.owasp.ai.asistente.modulos.consulta.dao.ExpedienteDao;
 import lab.owasp.ai.asistente.modulos.ingesta.service.IngestaService;
 
@@ -53,7 +56,6 @@ public class IngestaServiceImpl implements IngestaService {
     private static final List<String> CARPETAS_PDF = List.of("normativa-públicas", "memoriales-oposicion");
 
     static final Set<String> TIPOS = Set.of("normativa", "solicitud", "memorial");
-    static final long MAX_BYTES = 5L * 1024 * 1024;
     static final int MAX_ARCHIVOS = 20;
     private static final int MAX_NOMBRE = 200;
     private static final Set<String> CONTENT_TYPES_TXT = Set.of("text/plain", "application/octet-stream");
@@ -66,11 +68,16 @@ public class IngestaServiceImpl implements IngestaService {
     private final RegistroUsoDao registroUsoDao;
     private final ControlesProperties controles;
 
+    /** Regla por archivo (no confundir con el límite global de Spring, que corta toda la petición). */
+    @Value("${ingesta.tamano-maximo-archivo:50MB}")
+    private DataSize tamanoMaximo;
+
     @Value("${ingesta.directorio-docs:../docs}")
     private String directorioDocs;
 
     @Override
-    public List<ArchivoIngestadoResponse> cargar(String tipo, List<MultipartFile> archivos, String usuario) {
+    public List<ArchivoIngestadoResponse> cargar(String tipo, List<MultipartFile> archivos, List<String> expedientes,
+            String usuario) {
         if (tipo == null || !TIPOS.contains(tipo)) {
             throw new BadRequestException("tipo inválido: use normativa, solicitud o memorial");
         }
@@ -84,14 +91,22 @@ public class IngestaServiceImpl implements IngestaService {
         }
         TokenTextSplitter splitter = new TokenTextSplitter();
         List<ArchivoIngestadoResponse> resultado = new ArrayList<>();
-        for (MultipartFile archivo : validos) {
-            resultado.add(cargarArchivo(tipo, archivo, usuario, splitter));
+        for (int i = 0; i < validos.size(); i++) {
+            String expediente = expedientes != null && i < expedientes.size() ? expedientes.get(i) : null;
+            resultado.add(cargarArchivo(tipo, validos.get(i), expediente, usuario, splitter));
         }
         return resultado;
     }
 
-    private ArchivoIngestadoResponse cargarArchivo(String tipo, MultipartFile archivo, String usuario,
-            TokenTextSplitter splitter) {
+    @Override
+    public List<ExpedienteResumen> listarExpedientes() {
+        return expedienteDao.listar().stream()
+                .map(e -> new ExpedienteResumen(e.numero(), e.tipoTramite(), e.estado(), e.confidencial()))
+                .toList();
+    }
+
+    private ArchivoIngestadoResponse cargarArchivo(String tipo, MultipartFile archivo, String expediente,
+            String usuario, TokenTextSplitter splitter) {
         String original = archivo.getOriginalFilename();
         String nombre = original == null ? "(sin nombre)" : original;
         try {
@@ -99,8 +114,20 @@ public class IngestaServiceImpl implements IngestaService {
             if (motivoNombre != null) {
                 return ArchivoIngestadoResponse.rechazado(nombre, tipo, motivoNombre);
             }
-            if (archivo.getSize() > MAX_BYTES) {
-                return ArchivoIngestadoResponse.rechazado(nombre, tipo, "supera el máximo de 5 MB");
+            // El expediente lo decide el backend: se busca en la tabla y de ahí sale su confidencialidad.
+            Expediente exp = null;
+            if (expediente != null && !expediente.isBlank()) {
+                String numero = expediente.trim();
+                exp = expedienteDao.buscarPorNumero(numero).orElse(null);
+                if (exp == null) {
+                    return ArchivoIngestadoResponse.rechazado(nombre, tipo, "el expediente indicado no existe");
+                }
+            } else if ("solicitud".equals(tipo)) {
+                return ArchivoIngestadoResponse.rechazado(nombre, tipo, "falta indicar el expediente de la solicitud");
+            }
+            if (archivo.getSize() > tamanoMaximo.toBytes()) {
+                return ArchivoIngestadoResponse.rechazado(nombre, tipo,
+                        "supera el máximo de " + tamanoMaximo.toMegabytes() + " MB");
             }
             if (archivo.isEmpty()) {
                 return ArchivoIngestadoResponse.rechazado(nombre, tipo, "el archivo está vacío");
@@ -155,7 +182,10 @@ public class IngestaServiceImpl implements IngestaService {
                 meta.put("cargado_por", usuario);
                 meta.put("fecha_carga", fecha);
                 meta.put("fuente", nombre);          // etiqueta que muestra la consulta en «fragmentos»
-                meta.put("confidencial", false);
+                if (exp != null) {
+                    meta.put("expediente", exp.numero());
+                }
+                meta.put("confidencial", exp != null && exp.confidencial());
                 indexables.add(new Document(trozos.get(i).getText(), meta));
             }
 

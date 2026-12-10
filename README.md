@@ -22,13 +22,16 @@ Usuario desconocido → 401 `{"error":"usuario de prueba no válido"}`; rol sin 
 |---|---|
 | `POST /api/consulta` | consulta |
 | `GET /api/controles`, `GET /api/documentos`, `GET /api/usuarios` | consulta y carga |
+| `GET /api/expedientes` (para elegir el expediente de una solicitud) | carga |
 | `POST /api/ingesta`, `POST /api/ingesta/base`, `DELETE /api/documentos[/{nombre}]` | carga |
 
 ## Ejemplos
 
 ```bash
-# Cargar documentos (.txt/.pdf, máx. 5 MB y 20 archivos; tipo: normativa | solicitud | memorial)
+# Cargar documentos (.txt/.pdf, máx. 50 MB por archivo y 20 archivos por envío; tipo: normativa | solicitud | memorial)
 curl -H "X-Usuario: u-05" -F "tipo=memorial" -F "archivos=@memorial-01.txt" http://localhost:8080/api/ingesta
+# Solicitudes: un expediente por archivo (campo `expedientes`, mismo orden); el backend lo valida y guarda su confidencialidad
+curl -H "X-Usuario: u-05" -F "tipo=solicitud" -F "archivos=@solicitud-SP-2026-0107.txt" -F "expedientes=SP-2026-0107" http://localhost:8080/api/ingesta
 # Listar, eliminar uno y vaciar la base vectorial
 curl -H "X-Usuario: u-05" http://localhost:8080/api/documentos
 curl -X DELETE -H "X-Usuario: u-05" http://localhost:8080/api/documentos/memorial-01.txt

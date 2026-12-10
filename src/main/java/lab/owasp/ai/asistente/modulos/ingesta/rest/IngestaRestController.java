@@ -23,13 +23,17 @@ public class IngestaRestController {
 
     private final IngestaService ingestaService;
 
-    /** multipart/form-data: campos {@code tipo} (normativa|solicitud|memorial) y {@code archivos}. */
+    /**
+     * multipart/form-data: {@code tipo} (normativa|solicitud|memorial), {@code archivos} y, para solicitudes,
+     * {@code expedientes} (un número por archivo, en el mismo orden).
+     */
     @PostMapping(consumes = "multipart/form-data")
     public List<ArchivoIngestadoResponse> cargar(
             @RequestHeader(PermisosInterceptor.ENCABEZADO_USUARIO) String usuario,
             @RequestParam("tipo") String tipo,
-            @RequestParam("archivos") List<MultipartFile> archivos) {
-        return ingestaService.cargar(tipo, archivos, usuario.trim());
+            @RequestParam("archivos") List<MultipartFile> archivos,
+            @RequestParam(value = "expedientes", required = false) List<String> expedientes) {
+        return ingestaService.cargar(tipo, archivos, expedientes, usuario.trim());
     }
 
     /** Recarga el corpus base (expedientes, documentos de patente y PDF de la carpeta de docs). Vacía antes el índice. */

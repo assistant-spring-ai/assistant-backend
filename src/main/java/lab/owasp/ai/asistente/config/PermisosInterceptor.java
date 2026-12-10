@@ -43,7 +43,8 @@ public class PermisosInterceptor implements HandlerInterceptor {
             new Regla("POST", Pattern.compile("/api/ingesta(/base)?"), SOLO_CARGA),
             new Regla("GET", Pattern.compile("/api/documentos"), AMBOS),
             new Regla("DELETE", Pattern.compile("/api/documentos(/[^/]+)?"), SOLO_CARGA),
-            new Regla("GET", Pattern.compile("/api/usuarios"), AMBOS));
+            new Regla("GET", Pattern.compile("/api/usuarios"), AMBOS),
+            new Regla("GET", Pattern.compile("/api/expedientes"), SOLO_CARGA));
 
     private final AccesoService accesoService;
 

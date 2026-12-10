@@ -6,8 +6,10 @@ spring:
     name: asistente
   servlet:
     multipart:
-      max-file-size: 5MB
-      max-request-size: 50MB
+      # Red de seguridad de Spring (corta TODA la petición si se excede). La regla por archivo es ingesta.tamano-maximo-archivo,
+      # que rechaza solo el archivo grande y deja cargar los demás del mismo envío.
+      max-file-size: -1
+      max-request-size: 100MB
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${POSTGRES_DB:asistente}
     username: ${POSTGRES_USER:lab}
@@ -50,4 +52,5 @@ controles:
 
 # Carpeta con normativa-públicas/ y memoriales-oposicion/ (en Docker se monta en /docs)
 ingesta:
+  tamano-maximo-archivo: 50MB          # regla por archivo; el servicio rechaza con su motivo los que la superan
   directorio-docs: ${INGESTA_DOCS_DIR:../docs}

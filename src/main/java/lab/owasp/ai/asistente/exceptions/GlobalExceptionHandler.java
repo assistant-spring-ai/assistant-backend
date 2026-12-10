@@ -10,6 +10,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -35,6 +36,11 @@ public class GlobalExceptionHandler {
         return respuesta(HttpStatus.CONFLICT, e.getMessage());
     }
 
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Map<String, String>> sinRecurso(NoResourceFoundException e) {
+        return respuesta(HttpStatus.NOT_FOUND, "recurso no encontrado");
+    }
+
     @ExceptionHandler(UnauthorizedException.class)
     public ResponseEntity<Map<String, String>> noAutorizado(UnauthorizedException e) {
         return respuesta(HttpStatus.UNAUTHORIZED, e.getMessage());
@@ -47,7 +53,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String, String>> demasiadoGrande(MaxUploadSizeExceededException e) {
-        return respuesta(HttpStatus.CONTENT_TOO_LARGE, "el envío supera el tamaño permitido (5 MB por archivo, 50 MB por envío)");
+        return respuesta(HttpStatus.CONTENT_TOO_LARGE, "el envío supera el tamaño total permitido");
     }
 
     @ExceptionHandler(MissingServletRequestPartException.class)
