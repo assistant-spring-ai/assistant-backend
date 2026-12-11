@@ -45,7 +45,7 @@ cors:
 # Controles OWASP AI Exchange. Todos en false = asistente base (vulnerable); todos en true = protegido.
 controles:
   monitor-use: true
-  filtro-entrada: false
+  filtro-entrada: true
   filtro-salida: false
   segregacion: false
   alineacion: false
