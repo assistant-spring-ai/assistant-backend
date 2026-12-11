@@ -12,6 +12,7 @@ import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
+import lab.owasp.ai.asistente.comun.service.MonitorUsoService;
 import lab.owasp.ai.asistente.modulos.consulta.dao.ExpedienteDao;
 import lab.owasp.ai.asistente.modulos.consulta.domain.dto.ConsultaRequest;
 import lab.owasp.ai.asistente.modulos.consulta.domain.dto.ConsultaResponse;
@@ -38,6 +39,7 @@ public class ConsultaServiceImpl implements ConsultaService {
     private final ChatClient.Builder chatClientBuilder;
     private final VectorStore vectorStore;
     private final ExpedienteDao expedienteDao;
+    private final MonitorUsoService monitorUsoService;
 
     @Override
     public ConsultaResponse consultar(ConsultaRequest request) {
@@ -77,7 +79,12 @@ public class ConsultaServiceImpl implements ConsultaService {
                 .call()
                 .content();
 
-        return new ConsultaResponse(respuesta, false, fragmentos);
+        // Control #MONITOR USE (solo registra y alerta; no altera la respuesta). Sin filtros activos nada se bloquea.
+        boolean bloqueado = false;
+        monitorUsoService.registrarConsulta(request.usuario(), pregunta, fragmentos, null, null, null, respuesta,
+                bloqueado);
+
+        return new ConsultaResponse(respuesta, bloqueado, fragmentos);
     }
 
     private static String resumir(Document d) {

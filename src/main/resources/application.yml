@@ -44,11 +44,16 @@ cors:
 
 # Controles OWASP AI Exchange. Todos en false = asistente base (vulnerable); todos en true = protegido.
 controles:
-  monitor-use: false
+  monitor-use: true
   filtro-entrada: false
   filtro-salida: false
   segregacion: false
   alineacion: false
+
+# Alerta del control #MONITOR USE: umbral de respuestas bloqueadas del mismo usuario dentro de la ventana.
+monitoreo:
+  umbral-bloqueos: 3
+  ventana-minutos: 10
 
 # Carpeta con normativa-públicas/ y memoriales-oposicion/ (en Docker se monta en /docs)
 ingesta:
