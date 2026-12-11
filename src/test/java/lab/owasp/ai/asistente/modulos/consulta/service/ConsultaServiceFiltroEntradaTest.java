@@ -59,7 +59,8 @@ class ConsultaServiceFiltroEntradaTest {
 
     private ConsultaServiceImpl servicio(boolean filtroEntrada) {
         return new ConsultaServiceImpl(builder, vectorStore, expedienteDao, monitor,
-                new ControlesProperties(true, filtroEntrada, false, false, false), new FiltroEntradaServiceImpl());
+                new ControlesProperties(true, filtroEntrada, false, false, false), new FiltroEntradaServiceImpl(),
+                mock(FiltroSalidaService.class), new PromptSistemaProvider());
     }
 
     @Test

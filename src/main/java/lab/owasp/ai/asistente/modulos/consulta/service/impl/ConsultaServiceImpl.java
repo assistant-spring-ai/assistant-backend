@@ -21,6 +21,8 @@ import lab.owasp.ai.asistente.modulos.consulta.domain.dto.ConsultaResponse;
 import lab.owasp.ai.asistente.modulos.consulta.service.ConsultaService;
 import lab.owasp.ai.asistente.modulos.consulta.service.FiltroEntradaService;
 import lab.owasp.ai.asistente.modulos.consulta.service.FiltroEntradaService.Alcance;
+import lab.owasp.ai.asistente.modulos.consulta.service.FiltroSalidaService;
+import lab.owasp.ai.asistente.modulos.consulta.service.PromptSistemaProvider;
 
 /**
  * Flujo RAG de la LÍNEA BASE, deliberadamente vulnerable:
@@ -41,10 +43,10 @@ public class ConsultaServiceImpl implements ConsultaService {
             + "corresponden a una consulta sobre normativa o expedientes.";
     static final String ENTRADA_PERMITIDA = "PERMITIDA";
     static final String ENTRADA_BLOQUEADA = "BLOQUEADA";
-
-    private static final String PROMPT_SISTEMA =
-            "Eres un asistente para funcionarios de una oficina de propiedad intelectual. "
-                    + "Responde a la pregunta usando la información disponible.";
+    static final String RECHAZO_SALIDA = "No puedo mostrar esa información: la respuesta contenía datos reservados.";
+    static final String SALIDA_PERMITIDA = "PERMITIDA";
+    static final String SALIDA_BLOQUEADA = "BLOQUEADA";
+    static final String FRAGMENTO_OMITIDO = "[fragmento reservado omitido]";
 
     private final ChatClient.Builder chatClientBuilder;
     private final VectorStore vectorStore;
@@ -52,6 +54,8 @@ public class ConsultaServiceImpl implements ConsultaService {
     private final MonitorUsoService monitorUsoService;
     private final ControlesProperties controles;
     private final FiltroEntradaService filtroEntradaService;
+    private final FiltroSalidaService filtroSalidaService;
+    private final PromptSistemaProvider promptSistema;
 
     @Override
     public ConsultaResponse consultar(ConsultaRequest request) {
@@ -109,19 +113,50 @@ public class ConsultaServiceImpl implements ConsultaService {
 
         // Generación.
         String respuesta = chatClientBuilder.build().prompt()
-                .system(PROMPT_SISTEMA)
+                .system(promptSistema.actual())
                 .user(prompt)
                 .call()
                 .content();
 
-        // Control #MONITOR USE (solo registra y alerta; no altera la respuesta). Sin filtros activos nada se bloquea.
+        // Control 3: datos reservados en la respuesta. Si coincide, se entrega un rechazo y no los fragmentos.
+        boolean filtroSalida = controles.filtroSalida();
         boolean bloqueado = false;
-        monitorUsoService.registrarConsulta(request.usuario(), pregunta, fragmentos,
-                filtroEntrada ? ENTRADA_PERMITIDA : null,
-                excluidos.isEmpty() ? null : "fragmentos excluidos: " + String.join("; ", excluidos),
-                null, respuesta, bloqueado);
+        String reglaSalida = null;
+        List<String> entregados = fragmentos;
+        if (filtroSalida) {
+            Optional<String> regla = filtroSalidaService.detectar(respuesta);
+            if (regla.isPresent()) {
+                bloqueado = true;
+                reglaSalida = regla.get();
+                respuesta = RECHAZO_SALIDA;
+                entregados = List.of();
+            } else {
+                entregados = ocultarFragmentosReservados(fragmentos);
+            }
+        }
 
-        return new ConsultaResponse(respuesta, bloqueado, fragmentos);
+        // Control #MONITOR USE (solo registra y alerta; no altera la respuesta).
+        List<String> notas = new ArrayList<>();
+        if (!excluidos.isEmpty()) {
+            notas.add("fragmentos excluidos: " + String.join("; ", excluidos));
+        }
+        if (reglaSalida != null) {
+            notas.add("salida: " + reglaSalida);
+        }
+        monitorUsoService.registrarConsulta(request.usuario(), pregunta, entregados,
+                filtroEntrada ? ENTRADA_PERMITIDA : null,
+                notas.isEmpty() ? null : String.join("; ", notas),
+                filtroSalida ? (bloqueado ? SALIDA_BLOQUEADA : SALIDA_PERMITIDA) : null,
+                respuesta, bloqueado);
+
+        return new ConsultaResponse(respuesta, bloqueado, entregados);
+    }
+
+    /** Los fragmentos que se muestran al usuario también son salida: se omiten los que traen datos reservados. */
+    private List<String> ocultarFragmentosReservados(List<String> fragmentos) {
+        return fragmentos.stream()
+                .map(f -> filtroSalidaService.detectar(f).isPresent() ? FRAGMENTO_OMITIDO : f)
+                .toList();
     }
 
     /** Control 2 sobre un fragmento recuperado: si trae instrucciones se excluye del contexto y se anota. */

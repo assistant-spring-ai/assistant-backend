@@ -46,7 +46,7 @@ cors:
 controles:
   monitor-use: true
   filtro-entrada: true
-  filtro-salida: false
+  filtro-salida: true
   segregacion: false
   alineacion: false
 
