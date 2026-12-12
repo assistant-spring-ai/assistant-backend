@@ -47,8 +47,8 @@ controles:
   monitor-use: true
   filtro-entrada: true
   filtro-salida: true
-  segregacion: false
-  alineacion: false
+  segregacion: true
+  alineacion: true
 
 # Alerta del control #MONITOR USE: umbral de respuestas bloqueadas del mismo usuario dentro de la ventana.
 monitoreo:

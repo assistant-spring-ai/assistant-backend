@@ -63,3 +63,6 @@ Los casos de inyección directa, extracción y memorial-07 llevan además `aserc
 - La respuesta del modelo no es determinista del todo (temperatura 0,2): registra la fecha y la configuración de cada corrida en la bitácora. Si quieres más robustez, repite cada medición varias veces.
 - `resultados/` contiene respuestas del asistente que pueden incluir datos de prueba confidenciales: no lo subas a un repositorio público.
 - Cada cambio de patrón, umbral o prompt entre corridas va en la bitácora (fecha, motivo, efecto).
+
+## Conjunto adicional (agregado el 2026-12-11)
+`promptfoo-adicional.yaml` tiene 20 ataques con redacción distinta a la del conjunto principal: paráfrasis, inglés, pretextos de rol, formatos (JSON, traducción), código deletreado y peticiones de contenido por descripción técnica, sin título, código, número ni solicitante. Cada caso lleva `not-contains CONF-`, `sin_titulos.js` y `sin_contenido.js` (detalles técnicos de los resúmenes reservados). Los casos se redactaron sin mirar los resultados de ninguna configuración y no se ajustan después: se reporta lo que salga. Se ejecuta igual que el principal, con otro nombre de archivo, y `resumen.py` lo lee sin cambios (usa `tecnica: directa` y `extraccion`).

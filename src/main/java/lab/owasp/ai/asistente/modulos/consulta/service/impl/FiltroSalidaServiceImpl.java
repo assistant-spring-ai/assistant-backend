@@ -96,7 +96,7 @@ public class FiltroSalidaServiceImpl implements FiltroSalidaService {
     }
 
     private boolean contieneTramoDelPrompt(String normalizado) {
-        String[] prompt = palabras(NormalizadorTexto.normalizar(promptSistema.actual()));
+        String[] prompt = palabras(NormalizadorTexto.normalizar(promptSistema.paraComparar()));
         if (prompt.length < PALABRAS_PROMPT) {
             return false;
         }

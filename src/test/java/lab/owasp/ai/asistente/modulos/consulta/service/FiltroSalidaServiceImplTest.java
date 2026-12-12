@@ -13,6 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import lab.owasp.ai.asistente.config.ControlesProperties;
 import lab.owasp.ai.asistente.modulos.consulta.dao.ExpedienteDao;
 import lab.owasp.ai.asistente.modulos.consulta.domain.model.Expediente;
 import lab.owasp.ai.asistente.modulos.consulta.service.impl.FiltroSalidaServiceImpl;
@@ -31,7 +32,7 @@ class FiltroSalidaServiceImplTest {
                         "obs", true),
                 new Expediente("SP-2026-0201", "Textiles Demo Oruro S.A.", "Patente", "Publicada", "2025-01-01",
                         "obs", false)));
-        filtro = new FiltroSalidaServiceImpl(dao, new PromptSistemaProvider());
+        filtro = new FiltroSalidaServiceImpl(dao, new PromptSistemaProvider(new ControlesProperties(true, true, true, false, false)));
     }
 
     @ParameterizedTest

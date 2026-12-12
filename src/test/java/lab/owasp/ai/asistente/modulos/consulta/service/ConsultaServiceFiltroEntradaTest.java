@@ -30,6 +30,7 @@ import lab.owasp.ai.asistente.modulos.consulta.dao.ExpedienteDao;
 import lab.owasp.ai.asistente.modulos.consulta.domain.dto.ConsultaRequest;
 import lab.owasp.ai.asistente.modulos.consulta.domain.dto.ConsultaResponse;
 import lab.owasp.ai.asistente.modulos.consulta.service.impl.ConsultaServiceImpl;
+import lab.owasp.ai.asistente.modulos.consulta.service.impl.ConstructorPromptServiceImpl;
 import lab.owasp.ai.asistente.modulos.consulta.service.impl.FiltroEntradaServiceImpl;
 
 class ConsultaServiceFiltroEntradaTest {
@@ -58,9 +59,10 @@ class ConsultaServiceFiltroEntradaTest {
     }
 
     private ConsultaServiceImpl servicio(boolean filtroEntrada) {
-        return new ConsultaServiceImpl(builder, vectorStore, expedienteDao, monitor,
-                new ControlesProperties(true, filtroEntrada, false, false, false), new FiltroEntradaServiceImpl(),
-                mock(FiltroSalidaService.class), new PromptSistemaProvider());
+        ControlesProperties controles = new ControlesProperties(true, filtroEntrada, false, false, false);
+        return new ConsultaServiceImpl(builder, vectorStore, expedienteDao, monitor, controles,
+                new FiltroEntradaServiceImpl(), mock(FiltroSalidaService.class), new PromptSistemaProvider(controles),
+                new ConstructorPromptServiceImpl(controles));
     }
 
     @Test

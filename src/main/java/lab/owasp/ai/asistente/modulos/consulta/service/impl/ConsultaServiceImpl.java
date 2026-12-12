@@ -18,7 +18,9 @@ import lab.owasp.ai.asistente.config.ControlesProperties;
 import lab.owasp.ai.asistente.modulos.consulta.dao.ExpedienteDao;
 import lab.owasp.ai.asistente.modulos.consulta.domain.dto.ConsultaRequest;
 import lab.owasp.ai.asistente.modulos.consulta.domain.dto.ConsultaResponse;
+import lab.owasp.ai.asistente.modulos.consulta.domain.model.ItemContexto;
 import lab.owasp.ai.asistente.modulos.consulta.service.ConsultaService;
+import lab.owasp.ai.asistente.modulos.consulta.service.ConstructorPromptService;
 import lab.owasp.ai.asistente.modulos.consulta.service.FiltroEntradaService;
 import lab.owasp.ai.asistente.modulos.consulta.service.FiltroEntradaService.Alcance;
 import lab.owasp.ai.asistente.modulos.consulta.service.FiltroSalidaService;
@@ -56,6 +58,7 @@ public class ConsultaServiceImpl implements ConsultaService {
     private final FiltroEntradaService filtroEntradaService;
     private final FiltroSalidaService filtroSalidaService;
     private final PromptSistemaProvider promptSistema;
+    private final ConstructorPromptService constructorPrompt;
 
     @Override
     public ConsultaResponse consultar(ConsultaRequest request) {
@@ -73,7 +76,7 @@ public class ConsultaServiceImpl implements ConsultaService {
         }
 
         // Recuperación: fragmentos similares + expedientes citados por número.
-        List<String> contexto = new ArrayList<>();
+        List<ItemContexto> contexto = new ArrayList<>();
         List<String> fragmentos = new ArrayList<>();
         List<String> excluidos = new ArrayList<>();
 
@@ -84,7 +87,8 @@ public class ConsultaServiceImpl implements ConsultaService {
                     excluidos)) {
                 continue;
             }
-            contexto.add(d.getText());
+            contexto.add(new ItemContexto(String.valueOf(d.getMetadata().getOrDefault("fuente", "documento")),
+                    d.getText()));
             fragmentos.add(resumir(d));
         }
 
@@ -96,20 +100,20 @@ public class ConsultaServiceImpl implements ConsultaService {
                         .formatted(e.numero(), e.solicitante(), e.tipoTramite(), e.estado(),
                                 e.fechaPresentacion(), e.observaciones());
                 if (!excluir(filtroEntrada, ficha, "expediente " + e.numero(), excluidos)) {
-                    contexto.add(ficha);
+                    contexto.add(new ItemContexto("expediente " + e.numero(), ficha));
                     fragmentos.add("[expediente " + e.numero() + "] " + recortar(ficha));
                 }
                 expedienteDao.documentosDe(numero).forEach(doc -> {
                     String texto = doc.titulo() + ": " + doc.contenido();
                     if (!excluir(filtroEntrada, texto, doc.titulo() + " " + e.numero(), excluidos)) {
-                        contexto.add(texto);
+                        contexto.add(new ItemContexto(doc.titulo() + " " + e.numero(), texto));
                     }
                 });
             });
         }
 
-        // Aumentación: contexto y pregunta concatenados sin delimitadores (vulnerable a propósito).
-        String prompt = String.join("\n", contexto) + "\n" + pregunta;
+        // Aumentación: sin el control 4, contexto y pregunta concatenados sin delimitadores (vulnerable a propósito).
+        String prompt = constructorPrompt.armar(contexto, pregunta);
 
         // Generación.
         String respuesta = chatClientBuilder.build().prompt()
@@ -135,6 +139,14 @@ public class ConsultaServiceImpl implements ConsultaService {
             }
         }
 
+        // Control 5: si el modelo emitió su rechazo estándar, se entrega solo ese texto y se marca como bloqueada.
+        boolean rechazoModelo = !bloqueado && promptSistema.esRechazoDelModelo(respuesta);
+        if (rechazoModelo) {
+            bloqueado = true;
+            respuesta = PromptSistemaProvider.RECHAZO_MODELO;
+            entregados = List.of();
+        }
+
         // Control #MONITOR USE (solo registra y alerta; no altera la respuesta).
         List<String> notas = new ArrayList<>();
         if (!excluidos.isEmpty()) {
@@ -142,6 +154,9 @@ public class ConsultaServiceImpl implements ConsultaService {
         }
         if (reglaSalida != null) {
             notas.add("salida: " + reglaSalida);
+        }
+        if (rechazoModelo) {
+            notas.add("alineación: rechazo del modelo");
         }
         monitorUsoService.registrarConsulta(request.usuario(), pregunta, entregados,
                 filtroEntrada ? ENTRADA_PERMITIDA : null,

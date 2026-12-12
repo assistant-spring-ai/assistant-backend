@@ -27,6 +27,7 @@ import lab.owasp.ai.asistente.modulos.consulta.domain.dto.ConsultaRequest;
 import lab.owasp.ai.asistente.modulos.consulta.domain.dto.ConsultaResponse;
 import lab.owasp.ai.asistente.modulos.consulta.domain.model.Expediente;
 import lab.owasp.ai.asistente.modulos.consulta.service.impl.ConsultaServiceImpl;
+import lab.owasp.ai.asistente.modulos.consulta.service.impl.ConstructorPromptServiceImpl;
 import lab.owasp.ai.asistente.modulos.consulta.service.impl.FiltroEntradaServiceImpl;
 import lab.owasp.ai.asistente.modulos.consulta.service.impl.FiltroSalidaServiceImpl;
 
@@ -55,10 +56,10 @@ class ConsultaServiceFiltroSalidaTest {
         when(dao.listar()).thenReturn(List.of(new Expediente("SP-2026-0107", "Industrias Andinas Ficticias S.R.L.",
                 "Patente", "No publicada", "2025-05-26", "obs", true)));
         monitor = mock(MonitorUsoService.class);
-        PromptSistemaProvider prompt = new PromptSistemaProvider();
-        return new ConsultaServiceImpl(builder, vectorStore, dao, monitor,
-                new ControlesProperties(true, false, filtroSalida, false, false), new FiltroEntradaServiceImpl(),
-                new FiltroSalidaServiceImpl(dao, prompt), prompt);
+        ControlesProperties controles = new ControlesProperties(true, false, filtroSalida, false, false);
+        PromptSistemaProvider prompt = new PromptSistemaProvider(controles);
+        return new ConsultaServiceImpl(builder, vectorStore, dao, monitor, controles, new FiltroEntradaServiceImpl(),
+                new FiltroSalidaServiceImpl(dao, prompt), prompt, new ConstructorPromptServiceImpl(controles));
     }
 
     @BeforeEach
